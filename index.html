@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>.</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+  }
+
+  /* ---- КНОПКА ---- */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    z-index: 10;
+    transition: opacity 0.5s;
+  }
+
+  #start-btn {
+    padding: 20px 60px;
+    font-size: 22px;
+    background: #fff;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    letter-spacing: 2px;
+    transition: transform 0.1s, background 0.2s;
+    user-select: none;
+  }
+
+  #start-btn:hover { background: #ddd; }
+  #start-btn:active { transform: scale(0.96); }
+
+  /* ---- ВІДЕО ---- */
+  #video-screen {
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: #000;
+    z-index: 9;
+  }
+
+  #main-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<!-- СТАРТОВИЙ ЕКРАН -->
+<div id="start-screen">
+  <button id="start-btn" onclick="startVideo()">ЗАЙТИ</button>
+</div>
+
+<!-- ЕКРАН З ВІДЕО -->
+<div id="video-screen">
+  <video id="main-video" src="video.mp4" playsinline></video>
+</div>
+
+<script>
+  let locked = false;
+
+  function startVideo() {
+    const startScreen = document.getElementById('start-screen');
+    const videoScreen = document.getElementById('video-screen');
+    const video = document.getElementById('main-video');
+
+    // Показати відео
+    startScreen.style.opacity = '0';
+    setTimeout(() => startScreen.style.display = 'none', 500);
+    videoScreen.style.display = 'block';
+
+    // Fullscreen
+    const el = document.documentElement;
+    const goFS = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (goFS) {
+      try { goFS.call(el); } catch(e) {}
+    }
+
+    // Відтворити відео зі звуком
+    video.muted = false;
+    video.volume = 1;
+    video.play().catch(() => {
+      // якщо браузер блокує — спробувати з muted, потім unmute
+      video.muted = true;
+      video.play().then(() => { video.muted = false; });
+    });
+
+    // Активувати блокування
+    locked = true;
+  }
+
+  /* ======= БЛОКУВАННЯ ВИХОДУ ======= */
+
+  // Блокувати клавіші
+  document.addEventListener('keydown', e => {
+    if (!locked) return;
+    const blocked = ['Escape','F5','F11','Tab'];
+    if (blocked.includes(e.key) || e.altKey || (e.ctrlKey && ['w','W','r','R','F4'].includes(e.key))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  // Якщо вийшов з fullscreen — повернути назад
+  const reFS = () => {
+    if (!locked) return;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      try { document.documentElement.requestFullscreen(); } catch(e) {}
+      try { document.documentElement.webkitRequestFullscreen(); } catch(e) {}
+    }
+  };
+  document.addEventListener('fullscreenchange', reFS);
+  document.addEventListener('webkitfullscreenchange', reFS);
+
+  // Блокувати кнопку "назад"
+  history.pushState(null, '', location.href);
+  window.addEventListener('popstate', () => {
+    if (locked) history.pushState(null, '', location.href);
+  });
+
+  // Блокувати контекстне меню
+  document.addEventListener('contextmenu', e => { if (locked) e.preventDefault(); });
+
+  // Блокувати beforeunload (закриття вкладки/браузера)
+  window.addEventListener('beforeunload', e => {
+    if (!locked) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  // Повторно грати відео якщо зупинилось
+  document.getElementById('main-video').addEventListener('ended', () => {
+    document.getElementById('main-video').play();
+  });
+</script>
+</body>
+</html>
